@@ -15,9 +15,17 @@ function formatHostDiskName(disk: Pick<HostDiskSnapshot, "mount" | "label">): st
   return disk.label ?? disk.mount;
 }
 
+/** A short row label: the drive letter on Windows (`C:`), else the volume label or mount. */
+function shortHostDiskName(disk: Pick<HostDiskSnapshot, "mount" | "label">): string {
+  const driveMatch = WINDOWS_DRIVE_ROOT.exec(disk.mount);
+  if (driveMatch) return `${driveMatch[1]!.toUpperCase()}:`;
+  return disk.label ?? disk.mount;
+}
+
 interface HostDiskEntry {
   readonly mount: string;
   readonly displayName: string;
+  readonly shortName: string;
   readonly freeBytes: number;
   readonly usedBytes: number;
   readonly totalBytes: number;
@@ -57,6 +65,7 @@ export function summarizeHostStorage(
     disks.push({
       mount: entry.mount,
       displayName: formatHostDiskName(entry),
+      shortName: shortHostDiskName(entry),
       freeBytes,
       usedBytes,
       totalBytes: entry.totalBytes,
