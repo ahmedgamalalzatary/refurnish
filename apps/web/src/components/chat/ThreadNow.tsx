@@ -23,6 +23,13 @@ export interface ThreadNowItem {
     readonly command: boolean;
     readonly startedAtMs: number | null;
     readonly controls: ReactNode;
+    /** Local change: every background task, so the composer pill can list them all. */
+    readonly entries?: ReadonlyArray<{
+      readonly taskId: string;
+      readonly text: string;
+      readonly command: boolean;
+      readonly startedAtMs: number | null;
+    }>;
   };
 }
 

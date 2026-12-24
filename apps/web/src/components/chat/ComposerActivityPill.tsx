@@ -64,6 +64,15 @@ import { toSubagentElapsedInput } from "./threadSubagentsPanel.logic";
 import { stepLabel } from "./turnDetailAnnouncement";
 import type { ComposerLimitNotice } from "./UsageLimitRecoveryBanner";
 import { ActivitySpinner, measurePill } from "./ComposerActivityPillParts";
+import type { ScopedThreadRef } from "@t3tools/contracts";
+import {
+  ChangedFilesList,
+  countTurnSteps,
+  latestAssistantItemId,
+  LatestReplyRow,
+  StepCountsRow,
+  usePillDrag,
+} from "./ComposerActivityPillExtras";
 import "./ComposerActivityPill.css";
 
 export interface ComposerActivity {
@@ -83,6 +92,8 @@ export interface ComposerActivity {
   onAgents: () => void;
   onChanges: (() => void) | undefined;
   scroll: { summary: string | null; onClick: () => void } | null;
+  /** The thread, so the pill can read this run's latest reply as it streams. */
+  threadRef?: ScopedThreadRef | null;
 }
 
 // Keyed by turn and label so a new tool burst always starts quietly.
@@ -634,6 +645,7 @@ export function ComposerActivityPill({
   // What someone opened to look at closes on a press anywhere else. A question, an approval or a
   // request stays, so reading the thread never hides what waits for an answer.
   const frameRef = useRef<HTMLDivElement>(null);
+  usePillDrag(frameRef);
   const closesOnOutsidePress = open && !questionId && !cardShown && !approval && !attention;
   const closeOnOutsidePress = useEffectEvent((event: PointerEvent) => {
     const target = event.target;
@@ -724,9 +736,29 @@ export function ComposerActivityPill({
     const timer = window.setTimeout(() => setFaded(true), 160);
     return () => window.clearTimeout(timer);
   }, [visible, faded]);
+  const latestReplyId = activity ? latestAssistantItemId(activity.items, runId) : null;
+  const stepCounts = activity ? countTurnSteps(activity.items, runId) : null;
+  const listedFiles = changes
+    ? [
+        ...changes.rootFiles,
+        ...changes.repositories.flatMap((repository) =>
+          repository.files.map((file) => ({
+            ...file,
+            path:
+              repository.relativePath && repository.relativePath !== "."
+                ? `${repository.relativePath}/${file.path}`
+                : `${repository.name}/${file.path}`,
+          })),
+        ),
+      ].slice(0, 8)
+    : [];
   const activityRows = (
     <>
+      {activity?.threadRef && latestReplyId && (
+        <LatestReplyRow threadRef={activity.threadRef} itemId={latestReplyId} />
+      )}
       <ThreadNow attention={attentionLine} work={background ? null : work} goal={null} />
+      {stepCounts && <StepCountsRow counts={stepCounts} />}
       {tasksLabel && (
         <div data-activity="command">
           <ActivityIcon aria-hidden />
@@ -764,15 +796,36 @@ export function ComposerActivityPill({
             )}
             <span data-activity="controls">{background.controls}</span>
           </div>
-          <div data-activity="command">
-            {background.command ? (
-              <code dir="ltr" className="truncate">
-                {background.preview}
-              </code>
-            ) : (
-              <span className="truncate">{background.preview}</span>
-            )}
-          </div>
+          {background.entries && background.entries.length > 1 ? (
+            // Local change: one row per background task, numbered, each with its own age.
+            background.entries.map((entry, index) => (
+              <div key={entry.taskId} data-activity="command" data-background-entry="">
+                <span data-background-index="" aria-hidden>
+                  {index + 1}
+                </span>
+                {entry.command ? (
+                  <code dir="ltr" className="truncate">
+                    {entry.text}
+                  </code>
+                ) : (
+                  <span className="truncate">{entry.text}</span>
+                )}
+                {entry.startedAtMs !== null && activity && (
+                  <ActivityTime start={entry.startedAtMs} environmentId={activity.environmentId} />
+                )}
+              </div>
+            ))
+          ) : (
+            <div data-activity="command">
+              {background.command ? (
+                <code dir="ltr" className="truncate">
+                  {background.preview}
+                </code>
+              ) : (
+                <span className="truncate">{background.preview}</span>
+              )}
+            </div>
+          )}
         </div>
       )}
       {totals && (
@@ -790,6 +843,13 @@ export function ComposerActivityPill({
             <Diff totals={totals} />
           </span>
         </button>
+      )}
+      {totals && totals.count > 1 && (
+        <ChangedFilesList
+          files={listedFiles}
+          hiddenCount={Math.max(0, totals.count - listedFiles.length)}
+          onOpen={activity?.onChanges}
+        />
       )}
       {listedAgents.slice(0, listedAgents.length > 4 ? 3 : 4).map((row) => {
         const agent = row.subagent;

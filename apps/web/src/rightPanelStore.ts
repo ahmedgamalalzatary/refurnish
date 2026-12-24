@@ -1872,10 +1872,11 @@ export function selectThreadPanelOpen(
   ref: ScopedThreadRef | null | undefined,
   presentation: ThreadPanelPresentation,
 ): boolean {
-  const visibility =
-    (ref ? state.threadPanelVisibilityByThreadKey[scopedThreadKey(ref)] : undefined) ??
-    (state.threadDetailsStartOpen ? STARTS_OPEN : STARTS_CLOSED);
-  return presentation === "inline" ? visibility.inlineOpen : visibility.popoverOpen;
+  // Local change: the thread details card never opens; its sections live in the sidebar rail.
+  void state;
+  void ref;
+  void presentation;
+  return false;
 }
 
 export function selectActiveRightPanel(

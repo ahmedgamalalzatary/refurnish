@@ -353,6 +353,12 @@ function backgroundWorkNowItem(
             command: !!only?.command || only?.kind === "command" || only?.kind === "monitor",
             startedAtMs,
             controls: controls(),
+            entries: rows.map((row) => ({
+              taskId: row.taskId,
+              text: row.command ? commandDisplayText(row.command) : row.task.label,
+              command: !!row.command || row.kind === "command" || row.kind === "monitor",
+              startedAtMs: row.startedAtMs,
+            })),
           },
         }
       : {}),

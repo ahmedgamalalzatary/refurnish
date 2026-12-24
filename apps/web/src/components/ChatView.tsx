@@ -4574,6 +4574,7 @@ export default function ChatView(props: ChatViewProps) {
                                   items: serverVisibleTurnItems,
                                   workspaceRoot: activeWorkspaceRoot,
                                   checkpoints: turnDiffSummaries,
+                                  threadRef: routeThreadDetailRef,
                                   onAgents: addSubagentsSurfaceStable,
                                   onChanges: diffAvailable
                                     ? openChangesFromThreadPanelStable

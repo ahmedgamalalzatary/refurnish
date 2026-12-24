@@ -60,6 +60,7 @@ import {
 } from "@t3tools/client-runtime/state/thread-search";
 import { foldSearchQuery, rankMessageMatches } from "@t3tools/shared/paletteSearch";
 import { findForMessageMatch, openThreadFindOnQuery } from "./chat/threadFindStore";
+import { registerThreadDetailsRailSlot } from "./chat/ThreadDetailsRail";
 import {
   threadRuntimeCanArchive,
   type EnvironmentThreadShell,
@@ -776,11 +777,12 @@ function useSidebarThreads(input: {
     ...(pinnedExpanded ? pinnedGroupThreads : EMPTY_THREADS),
     ...visiblePinned,
     ...groupThreads,
+    // Local change: Working comes right after the groups.
+    ...visibleWorkingThreads,
     ...visibleNeeds,
     ...(projectFolders === null
       ? visibleActiveThreads
       : projectFolders.flatMap((folder) => folder.threads)),
-    ...visibleWorkingThreads,
     ...visibleSnoozedThreads,
     ...renderedSettledThreads,
   ];
@@ -2675,6 +2677,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       items.push({ kind: "marker", marker: "groups-header" });
       items.push(...activeOutlines.flatMap((outline) => groupItems(outline, "active")));
     }
+    // Local change: Working comes right after the groups, above Needs you and Idle.
+    if (workingThreads.length > 0) {
+      items.push({ kind: "marker", marker: "working-header" });
+      items.push(...rowsOf(visibleWorkingThreads, "working"));
+    }
     if (needsThreads.length > 0) {
       items.push({ kind: "marker", marker: "needs-header" });
       items.push(...rowsOf(visibleNeeds, "active"));
@@ -2687,10 +2694,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     items.push({ kind: "marker", marker: "active-placeholder" });
     items.push(...rowsOf(visibleActiveThreads, "active"));
     if (draftIds.length > 0) items.push({ kind: "marker", marker: "drafts" });
-    if (workingThreads.length > 0) {
-      items.push({ kind: "marker", marker: "working-header" });
-      items.push(...rowsOf(visibleWorkingThreads, "working"));
-    }
     if (snoozedThreads.length > 0) {
       items.push({ kind: "marker", marker: "snoozed-header" });
     }
@@ -4708,6 +4711,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           ) : null}
         </SidebarGroup>
       </SidebarContent>
+      <div ref={registerThreadDetailsRailSlot} data-thread-details-rail-slot="" />
       <SidebarChromeFooter
         onRevealShelf={revealShelf}
         settledCount={settledCount}

@@ -1,0 +1,101 @@
+[data-thread-details-rail] {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px;
+  border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent);
+  /* Divider between the rail and the settings / PR / usage row below it. */
+  border-bottom: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent);
+}
+[data-thread-details-rail] button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition:
+    color 120ms ease,
+    background-color 120ms ease;
+}
+[data-thread-details-rail] button:hover,
+[data-thread-details-rail] button:focus-visible,
+[data-thread-details-rail] button[data-active] {
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 8%, transparent);
+  outline: none;
+}
+[data-thread-details-rail] button[data-active] {
+  color: var(--primary);
+}
+[data-thread-details-rail-popup] {
+  position: fixed;
+  z-index: 60;
+  max-width: calc(100vw - 16px);
+  animation: thread-details-rail-in 140ms ease-out;
+}
+@keyframes thread-details-rail-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-thread-details-rail-popup] {
+    animation: none;
+  }
+}
+[data-thread-details-rail] {
+  cursor: pointer;
+  min-height: 34px;
+}
+[data-thread-details-rail] button[data-empty]:not([data-active]) {
+  opacity: 0.45;
+}
+[data-thread-details-rail] > [data-thread-details-rail-menu] {
+  margin-inline-start: auto;
+}
+[data-thread-details-rail-title] {
+  padding: 8px 12px 2px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--muted-foreground);
+}
+[data-thread-details-rail-empty] {
+  padding: 6px 12px 12px;
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+/* One line: icons that do not fit scroll sideways instead of wrapping. */
+[data-thread-details-rail-scroller] {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--foreground) 18%, transparent) transparent;
+}
+[data-thread-details-rail-scroller]::-webkit-scrollbar {
+  height: 3px;
+}
+[data-thread-details-rail-scroller]::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--foreground) 18%, transparent);
+}
+[data-thread-details-rail] button {
+  flex: none;
+}
+[data-thread-details-rail] button[data-dragging] {
+  z-index: 1;
+  cursor: grabbing;
+  color: var(--foreground);
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}

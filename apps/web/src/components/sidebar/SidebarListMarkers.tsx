@@ -9,6 +9,20 @@ import {
   type SidebarListMarker,
 } from "../Sidebar.logic";
 import { SIDEBAR_SORTABLE_DRAG_DISABLED } from "./SidebarThreadRow";
+import { ChevronRightIcon } from "~/classicIcons";
+
+/** Local change: a `>` at the far right of each section heading, pointing down while it is open. */
+function SectionChevron({ expanded }: { expanded: boolean }) {
+  return (
+    <ChevronRightIcon
+      aria-hidden
+      className={cn(
+        "ms-auto size-3 shrink-0 transition-transform duration-150 motion-reduce:transition-none",
+        expanded && "rotate-90",
+      )}
+    />
+  );
+}
 
 function SortableSidebarMarker(props: {
   marker: SidebarListMarker;
@@ -122,6 +136,7 @@ export function SidebarDraftsSection(props: {
           expanded={props.toggle.expanded}
           variant="plain"
           data-testid="sidebar-drafts-shelf-toggle"
+          accessory={<SectionChevron expanded={props.toggle.expanded} />}
         >
           {props.label}
           <span className="ms-1.5 text-inbox-detail font-normal tabular-nums opacity-80">
@@ -173,6 +188,7 @@ export function SidebarSectionHeader(props: {
         variant="plain"
         tone={props.isDropTarget ? "accent" : props.dragging ? "emphasized" : "muted"}
         data-testid={`sidebar-${shelf}-shelf-toggle`}
+        accessory={<SectionChevron expanded={props.toggle.expanded} />}
       >
         {props.label}
         <span className="ms-1.5 text-inbox-detail font-normal tabular-nums opacity-80">
