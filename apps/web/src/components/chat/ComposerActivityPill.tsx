@@ -36,7 +36,6 @@ import {
   memo,
   type ReactNode,
   useEffect,
-  useEffectEvent,
   useLayoutEffect,
   useRef,
   useState,
@@ -537,11 +536,21 @@ export function ComposerActivityPill({
     runId ??
     "active";
   const [toggle, setToggle] = useState<{ key: string; open: boolean } | null>(null);
+  // Local change: the plain activity view (no question, card or notice) keeps the state the user
+  // last gave it across turns, so a pill opened by hand stays open into the next turn.
+  const plainActivity = key === (runId ?? "active");
+  const [plainToggle, setPlainToggle] = useState<boolean | null>(null);
   // Switching between a card and an approval keeps the pill open. A notice opens only on request.
   const expanded =
     toggle?.key === key
       ? toggle.open
-      : !faceNotice && (!!questionId || !!cardShown || !!attention || (!!approval && !!card));
+      : plainActivity && plainToggle !== null
+        ? plainToggle
+        : !faceNotice && (!!questionId || !!cardShown || !!attention || (!!approval && !!card));
+  const togglePill = (next: boolean) => {
+    if (plainActivity) setPlainToggle(next);
+    setToggle({ key, open: next });
+  };
   const background = work?.background;
   const current =
     activity?.working && runId
@@ -642,25 +651,10 @@ export function ComposerActivityPill({
     expanded &&
     detail &&
     (!voiceFace || (!!attention && !question && !cardShown));
-  // What someone opened to look at closes on a press anywhere else. A question, an approval or a
-  // request stays, so reading the thread never hides what waits for an answer.
+  // Local change: an opened pill stays open, whatever is pressed elsewhere, until the pill itself
+  // is pressed again.
   const frameRef = useRef<HTMLDivElement>(null);
   usePillDrag(frameRef);
-  const closesOnOutsidePress = open && !questionId && !cardShown && !approval && !attention;
-  const closeOnOutsidePress = useEffectEvent((event: PointerEvent) => {
-    const target = event.target;
-    if (!(target instanceof Element) || frameRef.current?.contains(target)) return;
-    // Its own menus and tooltips render in portals.
-    if (target.closest("[data-base-ui-portal]")) return;
-    setToggle({ key, open: false });
-  });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens for presses outside the open panel
-  useEffect(() => {
-    const ownerDocument = frameRef.current?.ownerDocument;
-    if (!closesOnOutsidePress || !ownerDocument) return;
-    ownerDocument.addEventListener("pointerdown", closeOnOutsidePress, true);
-    return () => ownerDocument.removeEventListener("pointerdown", closeOnOutsidePress, true);
-  }, [closesOnOutsidePress]);
   const dictating = voice !== null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the timer retires a finished turn after its last live event
   useLayoutEffect(() => {
@@ -1055,7 +1049,7 @@ export function ComposerActivityPill({
                     type="button"
                     data-activity="main"
                     aria-expanded={open}
-                    onClick={() => setToggle({ key, open: !open })}
+                    onClick={() => togglePill(!open)}
                   >
                     <span data-activity="limit-icon" aria-hidden>
                       {limit.icon}
@@ -1078,7 +1072,7 @@ export function ComposerActivityPill({
                   notice={faceNotice}
                   open={open}
                   detail={detail}
-                  onToggle={() => setToggle({ key, open: !open })}
+                  onToggle={() => togglePill(!open)}
                 />
               ) : shown ? (
                 <button
@@ -1089,7 +1083,7 @@ export function ComposerActivityPill({
                   data-pending-user-input-toggle={
                     question ? (open ? "expanded" : "collapsed") : undefined
                   }
-                  onClick={() => setToggle({ key, open: !open })}
+                  onClick={() => togglePill(!open)}
                 >
                   {cardShown ? (
                     <ComposerThreadRequestIcon
