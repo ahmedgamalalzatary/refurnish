@@ -1,8 +1,17 @@
 import type { ThreadStructureVisibleTurnItem } from "@t3tools/client-runtime/state/shell";
 import type { RunId, ScopedThreadRef } from "@t3tools/contracts";
-import { useEffect, type RefObject } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import { useGT } from "gt-react";
-import { MessageSquareTextIcon } from "~/classicIcons";
+import {
+  BotIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  MessageSquareTextIcon,
+  PencilIcon as FilePenIcon,
+  SearchIcon,
+  TerminalIcon,
+  WrenchIcon,
+} from "~/classicIcons";
 import { observeResize } from "~/lib/observeResize";
 import { useAssistantMessageText } from "~/state/entities";
 
@@ -158,6 +167,121 @@ export function countTurnSteps(
   return commands + edits + searches + tools + agents === 0
     ? null
     : { commands, edits, searches, tools, agents };
+}
+
+export interface RoundStep {
+  readonly id: string;
+  readonly kind: "command" | "edit" | "search" | "tool" | "agent";
+  readonly text: string;
+  readonly failed: boolean;
+}
+
+/** One line for a step: the command's first line, the file, the pattern or the tool's name. */
+function roundStepOf(item: ThreadStructureVisibleTurnItem["item"]): RoundStep | null {
+  switch (item.type) {
+    case "command_execution": {
+      const firstLine = item.input.trim().split("\n")[0] ?? "";
+      const failed =
+        (item.exitCode !== undefined && item.exitCode !== 0) ||
+        item.outputIndicatesFailure === true;
+      return { id: item.id, kind: "command", text: firstLine, failed };
+    }
+    case "file_change":
+      return { id: item.id, kind: "edit", text: item.fileName, failed: false };
+    case "file_search":
+      return { id: item.id, kind: "search", text: item.pattern ?? "", failed: false };
+    case "web_search":
+      return { id: item.id, kind: "search", text: (item.patterns ?? []).join(", "), failed: false };
+    case "dynamic_tool":
+      return { id: item.id, kind: "tool", text: item.toolName ?? "", failed: false };
+    case "subagent":
+      return { id: item.id, kind: "agent", text: "", failed: false };
+    default:
+      return null;
+  }
+}
+
+/**
+ * This round's steps: everything the run did after its newest reply text. A new reply starts a
+ * new round, so the list empties and fills again. Finished steps come first, oldest first.
+ */
+export function roundSteps(
+  items: readonly ThreadStructureVisibleTurnItem[],
+  runId: RunId | null | undefined,
+): { readonly roundKey: string; readonly finished: RoundStep[]; readonly running: number } | null {
+  if (!runId) return null;
+  const runItems = items.filter(({ item }) => item.runId === runId);
+  const lastReply = runItems.findLastIndex(({ item }) => item.type === "assistant_message");
+  const finished: RoundStep[] = [];
+  let running = 0;
+  for (const { item } of runItems.slice(lastReply + 1)) {
+    const step = roundStepOf(item);
+    if (!step) continue;
+    if (item.completedAt === null) running++;
+    else finished.push(step);
+  }
+  if (finished.length + running === 0) return null;
+  const roundKey = lastReply === -1 ? `${runId}:start` : runItems[lastReply]!.item.id;
+  return { roundKey, finished, running };
+}
+
+function countRoundSteps(steps: readonly RoundStep[]): TurnStepCounts {
+  const count = (kind: RoundStep["kind"]) => steps.filter((step) => step.kind === kind).length;
+  return {
+    commands: count("command"),
+    edits: count("edit"),
+    searches: count("search"),
+    tools: count("tool"),
+    agents: count("agent"),
+  };
+}
+
+/** The round's finished steps behind one line that opens and closes them all. */
+export function RoundStepsRow({ round }: { round: NonNullable<ReturnType<typeof roundSteps>> }) {
+  const gt = useGT();
+  const [open, setOpen] = useState<{ key: string; open: boolean }>({ key: "", open: false });
+  const isOpen = open.key === round.roundKey && open.open;
+  if (round.finished.length === 0) return null;
+  const Chevron = isOpen ? ChevronDownIcon : ChevronRightIcon;
+  return (
+    <div data-activity="round">
+      <button
+        type="button"
+        data-activity="round-toggle"
+        aria-expanded={isOpen}
+        onClick={() => setOpen({ key: round.roundKey, open: !isOpen })}
+      >
+        <Chevron aria-hidden />
+        <span>{gt`Done:`}</span>
+        <StepCountsRow counts={countRoundSteps(round.finished)} />
+      </button>
+      {isOpen && (
+        <ol data-activity="round-list">
+          {round.finished.map((step) => {
+            const Icon =
+              step.kind === "command"
+                ? TerminalIcon
+                : step.kind === "edit"
+                  ? FilePenIcon
+                  : step.kind === "search"
+                    ? SearchIcon
+                    : step.kind === "agent"
+                      ? BotIcon
+                      : WrenchIcon;
+            return (
+              <li key={step.id} data-activity="round-step" data-failed={step.failed || undefined}>
+                <Icon aria-hidden />
+                <code dir="ltr" className="truncate">
+                  {step.text ||
+                    (step.kind === "agent" ? gt`Subagent` : step.kind === "tool" ? gt`Tool` : "")}
+                </code>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </div>
+  );
 }
 
 export function StepCountsRow({ counts }: { counts: TurnStepCounts }) {

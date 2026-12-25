@@ -941,6 +941,67 @@
   color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
 }
+/* This round's finished steps: one line that opens and closes the whole list. */
+[data-activity="round"] {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+[data-activity="round-toggle"] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 26px;
+  padding: 2px 4px;
+  border-radius: 6px;
+  color: var(--muted-foreground);
+  text-align: start;
+}
+[data-activity="round-toggle"]:hover {
+  background: color-mix(in srgb, var(--foreground) 6%, transparent);
+  color: var(--foreground);
+}
+[data-activity="round-toggle"] > svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+[data-activity="round-toggle"] [data-activity="step-counts"] {
+  padding: 0;
+  color: inherit;
+}
+[data-activity="round-list"] {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-height: 220px;
+  margin: 0 0 4px 22px;
+  padding: 2px 0 2px 8px;
+  overflow-y: auto;
+  border-left: 1px solid color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+[data-activity="round-step"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 22px;
+  color: var(--muted-foreground);
+}
+[data-activity="round-step"] > svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+[data-activity="round-step"] > code {
+  font-size: 12px;
+  color: var(--foreground);
+}
+[data-activity="round-step"][data-failed] > code,
+[data-activity="round-step"][data-failed] > svg {
+  color: var(--destructive);
+}
 [data-activity="file-list"] {
   display: flex;
   flex-direction: column;

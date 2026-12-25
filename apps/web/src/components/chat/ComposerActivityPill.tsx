@@ -67,10 +67,10 @@ import { ActivitySpinner, measurePill } from "./ComposerActivityPillParts";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import {
   ChangedFilesList,
-  countTurnSteps,
+  roundSteps,
   latestAssistantItemId,
   LatestReplyRow,
-  StepCountsRow,
+  RoundStepsRow,
   usePillDrag,
 } from "./ComposerActivityPillExtras";
 import "./ComposerActivityPill.css";
@@ -737,7 +737,7 @@ export function ComposerActivityPill({
     return () => window.clearTimeout(timer);
   }, [visible, faded]);
   const latestReplyId = activity ? latestAssistantItemId(activity.items, runId) : null;
-  const stepCounts = activity ? countTurnSteps(activity.items, runId) : null;
+  const round = activity ? roundSteps(activity.items, runId) : null;
   const listedFiles = changes
     ? [
         ...changes.rootFiles,
@@ -758,7 +758,7 @@ export function ComposerActivityPill({
         <LatestReplyRow threadRef={activity.threadRef} itemId={latestReplyId} />
       )}
       <ThreadNow attention={attentionLine} work={background ? null : work} goal={null} />
-      {stepCounts && <StepCountsRow counts={stepCounts} />}
+      {round && <RoundStepsRow round={round} />}
       {tasksLabel && (
         <div data-activity="command">
           <ActivityIcon aria-hidden />
