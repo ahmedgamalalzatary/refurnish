@@ -363,7 +363,14 @@ function ToolCallBody(
         </div>
       ) : null}
       {call.argsText ? <StructuredValue value={call.argsText} highlightJson /> : null}
-      {props.outputSlot ?? <ToolOutput {...props} />}
+      {call.command || call.args || call.argsText ? (
+        // The result sits in its own box so it never reads as part of the call.
+        <div data-tool-output className="mt-2 rounded-md bg-foreground/[0.045] px-3 py-1.5">
+          {props.outputSlot ?? <ToolOutput {...props} />}
+        </div>
+      ) : (
+        (props.outputSlot ?? <ToolOutput {...props} />)
+      )}
       {props.exitCode !== undefined && props.exitCode !== 0 ? (
         <div className="text-destructive">
           <T>
