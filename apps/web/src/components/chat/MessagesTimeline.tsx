@@ -108,6 +108,7 @@ import {
   resolveTimelineMinimapVisibleRange,
   TIMELINE_MINIMAP_TARGET_OFFSET,
   timelineTurnFoldRunIdsByEntryId,
+  turnFoldIsOpen,
   timelineRowHistoryEndOrdinal,
   liveAnswerPreview,
   type MessagesTimelineRow,
@@ -523,6 +524,10 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const [expandedRunIds, setExpandedRunIds] = useState<ReadonlySet<RunId>>(
     () => listState.rememberedPosition?.disclosures?.runs ?? new Set(),
   );
+  // Finished turns stay open by default; these are the ones the user closed.
+  const [collapsedRunIds, setCollapsedRunIds] = useState<ReadonlySet<RunId>>(
+    () => listState.rememberedPosition?.disclosures?.collapsedRuns ?? new Set(),
+  );
   const [expandedWorkGroupIds, setExpandedWorkGroupIds] = useState<ReadonlySet<string>>(
     () => listState.rememberedPosition?.disclosures?.workGroups ?? new Set(),
   );
@@ -545,6 +550,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   );
   const [fullscreenAppRowId, setFullscreenAppRowId] = useState<string | null>(null);
   let paintedExpandedRunIds = expandedRunIds;
+  let paintedCollapsedRunIds = collapsedRunIds;
   let paintedExpandedWorkGroupIds = expandedWorkGroupIds;
   let paintedExpandedAttemptIds = expandedAttemptIds;
   const identityChanged = listState.identity !== listIdentityKey;
@@ -565,6 +571,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     // nor when that thread comes back.
     setFullscreenAppRowId(null);
     paintedExpandedRunIds = rememberedPosition?.disclosures?.runs ?? new Set();
+    paintedCollapsedRunIds = rememberedPosition?.disclosures?.collapsedRuns ?? new Set();
+    setCollapsedRunIds(paintedCollapsedRunIds);
     paintedExpandedWorkGroupIds = rememberedPosition?.disclosures?.workGroups ?? new Set();
     paintedExpandedAttemptIds = rememberedPosition?.disclosures?.attempts ?? new Set();
     setExpandedRunIds(paintedExpandedRunIds);
@@ -587,18 +595,35 @@ const ConversationTimeline = memo(function ConversationTimeline({
   // Turn and attempt folds reveal later rows rather than growing their own row.
   const onToggleTurnFold = (runId: RunId) => {
     preserveDisclosurePosition(`turn-fold:${runId}`);
+    const open = turnFoldIsOpen(
+      { expandedRunIds: visibleExpandedRunIds, collapsedRunIds: paintedCollapsedRunIds },
+      runId,
+    );
     setExpandedRunIds((existing) => {
+      if (!existing.has(runId)) return existing;
       const next = new Set(existing);
-      if (next.has(runId)) {
-        next.delete(runId);
-      } else {
-        next.add(runId);
-      }
+      next.delete(runId);
+      return next;
+    });
+    setCollapsedRunIds((existing) => {
+      const next = new Set(existing);
+      if (open) next.add(runId);
+      else next.delete(runId);
       return next;
     });
   };
   const onToggleWorkGroup = (groupId: string, anchorKey: string) => {
     preserveDisclosurePosition(anchorKey, true);
+    // Closing a group also closes every tool call opened inside it.
+    if (expandedWorkGroupIds.has(groupId)) {
+      const details = rows.find((row) => row.id === `${groupId}:details`);
+      if (details?.kind === "work") {
+        for (const entry of details.groupedEntries) {
+          workGroupViewState.expandedEntries.delete(entry.id);
+        }
+      }
+      workGroupViewState.scrollPositions.delete(`${groupId}:details`);
+    }
     setExpandedWorkGroupIds((existing) => {
       const next = new Set(existing);
       if (next.has(groupId)) {
@@ -782,6 +807,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     latestRun,
     runningRunId,
     expandedRunIds: visibleExpandedRunIds,
+    collapsedRunIds: paintedCollapsedRunIds,
     retryableWorkspacePreparationRunIds,
     composerStatus: composerStatus && !isPreparingWorktree && worktreeSetup?.phase !== "running",
     composerAgents: composerAgents && !findActive && !revealedMessageId,
@@ -1163,6 +1189,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
           atEnd: isAtEnd,
           disclosures: {
             runs: paintedExpandedRunIds,
+            collapsedRuns: paintedCollapsedRunIds,
             workGroups: paintedExpandedWorkGroupIds,
             attempts: paintedExpandedAttemptIds,
             workGroupState: workGroupViewState,

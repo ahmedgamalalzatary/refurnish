@@ -34,7 +34,30 @@ import {
   type MessagesTimelineRow,
   workEntryDisplayLabel,
   workEntryIsVisibleInGroup,
+  turnFoldIsOpen,
 } from "./MessagesTimeline.logic";
+
+describe("turnFoldIsOpen", () => {
+  const runId = RunId.make("finished-run");
+
+  it("keeps a finished turn open until the user closes it", () => {
+    expect(turnFoldIsOpen({ collapsedRunIds: new Set() }, runId)).toBe(true);
+    expect(turnFoldIsOpen({ collapsedRunIds: new Set([runId]) }, runId)).toBe(false);
+  });
+
+  it("reopens a closed turn that find or a citation expands", () => {
+    expect(
+      turnFoldIsOpen(
+        { collapsedRunIds: new Set([runId]), expandedRunIds: new Set([runId]) },
+        runId,
+      ),
+    ).toBe(true);
+  });
+
+  it("starts closed when no closed list is given", () => {
+    expect(turnFoldIsOpen({}, runId)).toBe(false);
+  });
+});
 
 describe("deriveMessagesTimelineRows", () => {
   it.each(["waiting"] as const)(

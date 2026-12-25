@@ -1908,6 +1908,19 @@ function deriveTimelineTurnFolds(
   });
 }
 
+/** A finished turn shows every line until the user closes it; find and citations reopen it. */
+export function turnFoldIsOpen(
+  input: {
+    readonly expandedRunIds?: ReadonlySet<RunId> | undefined;
+    readonly collapsedRunIds?: ReadonlySet<RunId> | undefined;
+  },
+  runId: RunId,
+): boolean {
+  if (input.expandedRunIds?.has(runId) === true) return true;
+  // Without a closed list, folds start closed as upstream does.
+  return input.collapsedRunIds !== undefined && !input.collapsedRunIds.has(runId);
+}
+
 export function deriveMessagesTimelineRows(
   input: {
     locale?: string;
@@ -1917,6 +1930,8 @@ export function deriveMessagesTimelineRows(
     latestRun?: TimelineLatestRun | null;
     runningRunId?: RunId | null;
     expandedRunIds?: ReadonlySet<RunId>;
+    /** Finished turns stay open; a run listed here was closed by the user. */
+    collapsedRunIds?: ReadonlySet<RunId>;
     subagentRequests?: ReadonlyMap<ThreadId, "approval" | "user_input"> | undefined;
     expandedAttemptIds?: ReadonlySet<RunAttemptId>;
     expandedWorkGroupIds?: ReadonlySet<string>;
@@ -2024,7 +2039,7 @@ export function deriveMessagesTimelineRows(
   const collapsedFoldMemberIds = new Set<string>();
   const foldedRuns = new Set<RunId>();
   for (const fold of foldsByAnchorEntryId.values()) {
-    if (!input.expandedRunIds?.has(fold.runId)) {
+    if (!turnFoldIsOpen(input, fold.runId)) {
       foldedRuns.add(fold.runId);
       for (const entryId of fold.hiddenEntryIds) {
         collapsedEntryIds.add(entryId);
@@ -2384,7 +2399,7 @@ export function deriveMessagesTimelineRows(
 
     const turnFold = foldsByAnchorEntryId.get(timelineEntry.id);
     if (turnFold) {
-      const expanded = input.expandedRunIds?.has(turnFold.runId) ?? false;
+      const expanded = turnFoldIsOpen(input, turnFold.runId);
       const deferredWorkItemIds = [...turnFold.entryIds].flatMap((entryId) => {
         const entry = timelineEntryById.get(entryId);
         return entry?.kind === "work" &&
