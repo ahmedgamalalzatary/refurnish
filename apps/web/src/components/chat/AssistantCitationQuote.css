@@ -34,7 +34,7 @@
   border-inline-start: 2px solid color-mix(in srgb, var(--foreground) 18%, transparent);
   border-start-end-radius: 9px;
   border-end-end-radius: 9px;
-  font-size: 13px;
+  font-size: calc(13px + 1px);
   line-height: 19px;
   font-weight: 400;
   color: var(--muted-foreground);
@@ -162,7 +162,7 @@ a[data-citation-quote="line"]:focus-visible {
 [data-citation-quote="comment-error"] {
   display: block;
   padding-top: 2px;
-  font-size: 12px;
+  font-size: calc(12px + 1px);
   line-height: 16px;
   color: var(--destructive);
 }
@@ -172,7 +172,7 @@ a[data-citation-quote="line"]:focus-visible {
   align-items: center;
   gap: 4px;
   padding-top: 4px;
-  font-size: 12px;
+  font-size: calc(12px + 1px);
   line-height: 16px;
   color: var(--muted-foreground);
 }

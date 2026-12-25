@@ -33,7 +33,7 @@
 }
 
 [data-usage-title] {
-  font-size: 13px;
+  font-size: calc(13px + 1px);
   font-weight: 500;
   white-space: nowrap;
 }
@@ -42,7 +42,7 @@
 [data-usage-filter] {
   display: inline-flex;
   min-width: 0;
-  font-size: 13px;
+  font-size: calc(13px + 1px);
   color: var(--muted-foreground);
 }
 
@@ -53,7 +53,7 @@
   max-width: calc(760px + var(--workspace-gutter-start) + var(--workspace-gutter-end));
   margin-inline: auto;
   padding: 8px var(--workspace-gutter-end) 40px var(--workspace-gutter-start);
-  font-size: 13px;
+  font-size: calc(13px + 1px);
   line-height: 18px;
   font-variant-numeric: tabular-nums;
 }
@@ -138,14 +138,14 @@
   text-overflow: ellipsis;
 }
 [data-usage-meter-figure] {
-  font-size: 24px;
+  font-size: calc(24px + 1px);
   line-height: 30px;
   font-weight: 500;
   letter-spacing: -0.02em;
 }
 [data-usage-meter-figure] > small {
   margin-left: 5px;
-  font-size: 13px;
+  font-size: calc(13px + 1px);
   font-weight: 400;
   letter-spacing: 0;
   color: var(--muted-foreground);
@@ -264,7 +264,7 @@
   padding: 0 4px;
   border-radius: 4px;
   background: color-mix(in srgb, var(--foreground) 10%, transparent);
-  font-size: 11px;
+  font-size: calc(11px + 1px);
   font-weight: 500;
   line-height: 15px;
   color: var(--foreground);
@@ -293,7 +293,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 11px;
+  font-size: calc(11px + 1px);
   line-height: 14px;
   color: var(--muted-foreground);
 }
@@ -318,7 +318,7 @@
    the meter. */
 [data-usage-meter-reset] > [data-usage-muted] {
   max-width: 100%;
-  font-size: 11px;
+  font-size: calc(11px + 1px);
   line-height: 15px;
   text-align: end;
   white-space: normal;
@@ -354,7 +354,7 @@
   overflow-wrap: anywhere;
 }
 [data-usage-window-name] > [data-usage-muted] {
-  font-size: 11px;
+  font-size: calc(11px + 1px);
 }
 [data-usage-window-figure] {
   text-align: right;
@@ -391,7 +391,7 @@
   max-width: min(18rem, calc(100vw - 3rem));
   flex-direction: column;
   gap: 4px;
-  font-size: 13px;
+  font-size: calc(13px + 1px);
   line-height: 18px;
   font-variant-numeric: tabular-nums;
 }
@@ -405,7 +405,7 @@
 [data-usage-card-title] > [data-usage-muted] {
   margin-left: auto;
   font-weight: 400;
-  font-size: 11px;
+  font-size: calc(11px + 1px);
 }
 [data-usage-card-rows] {
   display: grid;
@@ -465,7 +465,7 @@
   gap: 4px;
 }
 [data-usage-stat-figure] {
-  font-size: 24px;
+  font-size: calc(24px + 1px);
   line-height: 30px;
   font-weight: 500;
   letter-spacing: -0.01em;
@@ -527,7 +527,7 @@
 }
 [data-usage-chart-ticks] {
   position: relative;
-  font-size: 11px;
+  font-size: calc(11px + 1px);
   line-height: 14px;
   color: var(--muted-foreground);
 }
@@ -579,7 +579,7 @@
   grid-column: 2;
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: calc(11px + 1px);
   line-height: 14px;
   color: var(--muted-foreground);
 }
@@ -600,7 +600,7 @@
   background: var(--popover);
   color: var(--popover-foreground);
   box-shadow: 0 8px 24px color-mix(in srgb, var(--foreground) 8%, transparent);
-  font-size: 11px;
+  font-size: calc(11px + 1px);
   line-height: 16px;
 }
 [data-usage-day-card][data-side="right"] {
@@ -614,11 +614,11 @@
   flex-direction: column;
 }
 [data-usage-card-head] > span:last-child {
-  font-size: 13px;
+  font-size: calc(13px + 1px);
   line-height: 18px;
 }
 [data-usage-card-head] > span:last-child > [data-usage-muted] {
-  font-size: 11px;
+  font-size: calc(11px + 1px);
 }
 [data-usage-card-list] {
   display: grid;
@@ -734,7 +734,7 @@
   min-width: 0;
   flex-direction: column;
   gap: 6px;
-  font-size: 11px;
+  font-size: calc(11px + 1px);
   line-height: 15px;
 }
 [data-usage-share-head] {
@@ -819,7 +819,7 @@
   grid-column: 1 / -1;
   align-items: center;
   padding: 0 0 4px 22px;
-  font-size: 11px;
+  font-size: calc(11px + 1px);
   line-height: 15px;
 }
 [data-usage-set-price] {
@@ -837,10 +837,10 @@
     --usage-gap: 10px;
   }
   [data-usage-meter-figure] {
-    font-size: 20px;
+    font-size: calc(20px + 1px);
     line-height: 26px;
   }
   [data-usage-stat-figure] {
-    font-size: 20px;
+    font-size: calc(20px + 1px);
   }
 }

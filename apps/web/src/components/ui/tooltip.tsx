@@ -188,7 +188,7 @@ function TooltipPopup({
               ? "dropdown-glass shadow-float"
               : "border border-line bg-popover not-dark:bg-clip-padding shadow-float",
             variant === "code" || variant === "path"
-              ? "wrap-anywhere text-left font-mono text-[11px] leading-relaxed"
+              ? "wrap-anywhere text-left font-mono text-[12px] leading-relaxed"
               : "max-w-80 wrap-anywhere whitespace-normal leading-snug",
             variant === "code" && "max-w-120",
             variant === "path" &&

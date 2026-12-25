@@ -101,9 +101,11 @@ export function applyAppearanceFontVariables(
   root.style.fontSize = `${clampInterfaceFontSize(preferences.sizeInterface)}px`;
   root.style.setProperty(
     "--font-size-prompt",
-    preferences.separate ? `${clampPromptFontSize(preferences.sizePrompt)}px` : "var(--text-sm)",
+    preferences.separate
+      ? `${clampPromptFontSize(preferences.sizePrompt) + FONT_BOOST_PX}px`
+      : "var(--text-sm)",
   );
-  const code = clampCodeFontSize(preferences.sizeCode);
+  const code = clampCodeFontSize(preferences.sizeCode) + FONT_BOOST_PX;
   root.style.setProperty("--font-size-code", `${code}px`);
   root.style.setProperty("--diffs-font-size", `${code}px`);
 
@@ -113,6 +115,9 @@ export function applyAppearanceFontVariables(
     root.style.removeProperty("-webkit-font-smoothing");
   }
 }
+
+/** Local change: the prompt and code sizes are 1px larger than the chosen setting. */
+const FONT_BOOST_PX = 1;
 
 function clampFontSize(value: number, minimum: number, maximum: number, fallback: number): number {
   if (!Number.isFinite(value)) return fallback;

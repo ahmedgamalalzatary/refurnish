@@ -20,7 +20,7 @@
   background: transparent;
   box-shadow: none;
   color: color-mix(in srgb, var(--foreground) 95%, transparent);
-  font-size: 13px;
+  font-size: calc(13px + 1px);
   line-height: 18px;
   font-weight: 400;
 }
