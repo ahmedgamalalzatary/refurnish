@@ -4,12 +4,14 @@ import {
   type ComponentType,
   type MouseEvent,
   type ReactNode,
+  type WheelEvent as ReactWheelEvent,
   useEffect,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
 import { createPortal } from "react-dom";
+import { observeResize } from "~/lib/observeResize";
 import {
   closestCenter,
   DndContext,
@@ -238,14 +240,16 @@ export function ThreadDetailsRail(props: {
     setOpenId(null);
     setPinned(false);
   };
+  const measureAnchor = () => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const rect = rail.getBoundingClientRect();
+    setAnchor({ left: rect.left, bottom: window.innerHeight - rect.top + 6, width: rect.width });
+  };
   const show = (id: ThreadDetailsItemId) => {
     if (menuAt !== null || dragging) return;
     cancelClose();
-    const rail = railRef.current;
-    if (rail) {
-      const rect = rail.getBoundingClientRect();
-      setAnchor({ left: rect.left, bottom: window.innerHeight - rect.top + 6, width: rect.width });
-    }
+    measureAnchor();
     if (openId !== id) setPinned(false);
     setOpenId(id);
   };
@@ -269,6 +273,53 @@ export function ThreadDetailsRail(props: {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
+
+  // The popup follows the rail while open: resizing the sidebar or the window re-measures it.
+  const isOpen = open !== null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- observes the rail's size while a popup is open
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!isOpen || !rail) return;
+    const measure = () => {
+      const rect = rail.getBoundingClientRect();
+      setAnchor({ left: rect.left, bottom: window.innerHeight - rect.top + 6, width: rect.width });
+    };
+    const stopObserving = observeResize(rail, measure);
+    window.addEventListener("resize", measure);
+    return () => {
+      stopObserving();
+      window.removeEventListener("resize", measure);
+    };
+  }, [isOpen]);
+
+  // The wheel over the popup scrolls whatever sits under it (the thread list) once the
+  // popup itself has nothing left to scroll that way.
+  const forwardWheel = (event: ReactWheelEvent<HTMLDivElement>) => {
+    const card = event.currentTarget.querySelector<HTMLElement>("[data-thread-details-card]");
+    if (card) {
+      const canScroll =
+        event.deltaY < 0
+          ? card.scrollTop > 0
+          : card.scrollTop + card.clientHeight < card.scrollHeight - 1;
+      if (canScroll) return;
+    }
+    const popup = event.currentTarget;
+    const previous = popup.style.pointerEvents;
+    popup.style.pointerEvents = "none";
+    let below = document.elementFromPoint(event.clientX, event.clientY);
+    popup.style.pointerEvents = previous;
+    while (below instanceof HTMLElement) {
+      const { overflowY } = getComputedStyle(below);
+      if (
+        (overflowY === "auto" || overflowY === "scroll") &&
+        below.scrollHeight > below.clientHeight
+      ) {
+        below.scrollBy({ top: event.deltaY, left: event.deltaX });
+        return;
+      }
+      below = below.parentElement;
+    }
+  };
 
   if (!target) return null;
 
@@ -379,10 +430,11 @@ export function ThreadDetailsRail(props: {
               style={{
                 left: anchor.left,
                 bottom: anchor.bottom,
-                width: Math.max(anchor.width, 300),
+                width: anchor.width,
               }}
               onPointerEnter={cancelClose}
               onPointerLeave={scheduleClose}
+              onWheel={forwardWheel}
               // Using a control inside keeps the popup up, so its menus and fields stay usable.
               onPointerDown={() => setPinned(true)}
             >
