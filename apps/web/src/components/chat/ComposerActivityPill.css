@@ -28,7 +28,18 @@
    (`VoiceInputPill`) and the window-wide indicator share these rules with the composer pill. */
 [data-activity="frame"],
 [data-slot="voice-input-pill"] {
-  background: color-mix(in srgb, var(--foreground) 4.6%, var(--background));
+  /* A theme can make --background transparent to show its image, so tint its solid canvas. */
+  --pill-surface: color-mix(
+    in srgb,
+    var(--foreground) 4.6%,
+    var(--app-theme-canvas, var(--background))
+  );
+  background: color-mix(in srgb, var(--pill-surface) var(--glass-opacity), transparent);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturation));
+  @supports not ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    background: var(--pill-surface);
+  }
   color: var(--foreground);
   font-size: calc(12px + 1px);
   box-shadow:
@@ -402,7 +413,7 @@
     transition: none;
   }
 }
-/* Working spinner. It turns smoothly, like the app's other loaders; only its transform animates. */
+/* Working spinner. ActivitySpinner turns it; on its own layer, a turn repaints nothing. */
 [data-activity="spark"] {
   display: inline-block;
   flex: none;
@@ -411,7 +422,7 @@
   height: 15px;
   vertical-align: middle;
   color: color-mix(in srgb, var(--foreground) 80%, var(--background));
-  animation: activity-spark-spin 1.45s linear infinite;
+  will-change: transform;
 }
 [data-activity="spark"] > i {
   position: absolute;
@@ -422,16 +433,6 @@
   background: currentColor;
   border-radius: 3px;
   transform-origin: 50% 7.5px;
-}
-@keyframes activity-spark-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-activity="spark"] {
-    animation: none;
-  }
 }
 [data-activity="main"]:has([data-activity="spark"]) {
   padding-inline-start: 15px;

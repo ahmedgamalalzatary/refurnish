@@ -280,6 +280,7 @@ import {
 import {
   outlineGroupId,
   outlineSection,
+  SidebarGroupsMark,
   SidebarThreadGroup,
   useSidebarOutlines,
   useSidebarPinnedGroups,
@@ -663,6 +664,11 @@ function useSidebarThreads(input: {
     true,
     Schema.Boolean,
   );
+  const [groupsExpanded, setGroupsExpanded] = useLocalStorage(
+    "classic:sidebar:groups-expanded",
+    true,
+    Schema.Boolean,
+  );
   const [idleOpen, setIdleExpanded] = useLocalStorage(
     "classic:sidebar:idle-expanded",
     true,
@@ -701,6 +707,9 @@ function useSidebarThreads(input: {
   const visiblePinned = pinnedExpanded
     ? pinnedThreads
     : routeThreadOnly([...pinnedGroupThreads, ...pinnedThreads], routeRowThreadKey);
+  const visibleGroupRoute = groupsExpanded
+    ? EMPTY_THREADS
+    : routeThreadOnly(groupThreads, routeRowThreadKey);
   const workingThreads = listedWorking;
   const visibleNeeds = needsExpanded
     ? needsThreads
@@ -776,7 +785,7 @@ function useSidebarThreads(input: {
   const orderedThreads = [
     ...(pinnedExpanded ? pinnedGroupThreads : EMPTY_THREADS),
     ...visiblePinned,
-    ...groupThreads,
+    ...(groupsExpanded ? groupThreads : visibleGroupRoute),
     // Local change: Working comes right after the groups.
     ...visibleWorkingThreads,
     ...visibleNeeds,
@@ -809,6 +818,10 @@ function useSidebarThreads(input: {
     pinnedGroupIds,
     setPinnedGroupIds,
     groups,
+    groupThreads,
+    groupsExpanded,
+    toggleGroups: () => setGroupsExpanded((value) => !value),
+    visibleGroupRoute,
     visiblePinned,
     pinnedExpanded,
     togglePinned: () => {
@@ -1590,6 +1603,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     pinnedGroupIds,
     setPinnedGroupIds,
     groups,
+    groupThreads,
+    groupsExpanded,
+    toggleGroups,
+    visibleGroupRoute,
     snoozedThreads,
     settledThreads,
     snoozeNow,
@@ -1654,7 +1671,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     orderedThreadKeys,
   } = useSidebarOutlines({
     pinnedGroups: pinnedExpanded ? pinnedGroups : [],
-    groups,
+    groups: groupsExpanded ? groups : [],
     sections: [
       ["pinned", pinnedExpanded ? pinnedThreads : []],
       ["snoozed", snoozedShelfExpanded ? visibleSnoozedThreads : []],
@@ -2671,11 +2688,18 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     items.push(...pinnedOutlines.flatMap((outline) => groupItems(outline, "pinned")));
     items.push(...rowsOf(visiblePinned, "pinned"));
     items.push({ kind: "marker", marker: "pinned-divider" });
-    // Each group is its own section, so nothing names them together. The marker draws nothing; a
-    // drag uses it as the slot between Pinned and the first group.
     if (groups.length > 0) {
       items.push({ kind: "marker", marker: "groups-header" });
       items.push(...activeOutlines.flatMap((outline) => groupItems(outline, "active")));
+      // Closed, the section keeps the open thread's row, which stays in its group.
+      for (const thread of visibleGroupRoute) {
+        items.push({
+          kind: "thread",
+          key: threadShellKey(thread),
+          section: "active",
+          group: thread.group!.id,
+        });
+      }
     }
     // Local change: Working comes right after the groups, above Needs you and Idle.
     if (workingThreads.length > 0) {
@@ -2756,6 +2780,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const listMotionPass = { layoutKey: listMotionLayoutKey, animate: listMotionAnimate };
   const shelfLayoutKey = [
     pinnedExpanded,
+    groupsExpanded,
     idleExpanded,
     draftsExpanded,
     workingShelfExpanded,
@@ -4213,12 +4238,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                                 dragState.targetGroup !== null
                               : null
                           }
-                          insetInGroup={
-                            groupLinesBranch ||
-                            (dragState?.activeKey === threadKey && !isContextDrag
-                              ? dragState.targetSection
-                              : outline?.section) !== "active"
-                          }
                           activeGroup={outline?.active}
                           groupTint={
                             groupTintEnabled ? groupIconColor(outline?.group.icon) : undefined
@@ -4229,7 +4248,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                             outline?.id ??
                             folderRow ??
                             (needsKeys.has(threadKey) ? "shelf:needs" : undefined) ??
-                            (section === "active" ? "shelf:idle" : undefined) ??
+                            (section === "active"
+                              ? thread.group
+                                ? "shelf:groups"
+                                : "shelf:idle"
+                              : undefined) ??
                             // Snoozed and Settled have a heading only while opened.
                             (section === "pinned" ||
                             section === "working" ||
@@ -4510,12 +4533,17 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                         }
                         case "groups-header":
                           items.push(
-                            <SidebarDragBoundary
-                              key="groups-header"
+                            <SidebarSectionHeader
+                              key="groups-shelf-header"
                               marker="groups-header"
-                              // A pinned group takes any thread over its rows, so a single pin
-                              // needs room of its own before the next group.
-                              gap={pinnedGroups.length > 0}
+                              label={gt({ context: "sidebar section" })`Groups`}
+                              count={groups.length}
+                              mark={
+                                groupsExpanded ? undefined : (
+                                  <SidebarGroupsMark threads={groupThreads} />
+                                )
+                              }
+                              toggle={{ expanded: groupsExpanded, onToggle: toggleGroups }}
                             />,
                           );
                           break;
