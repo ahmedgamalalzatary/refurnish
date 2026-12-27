@@ -286,9 +286,31 @@ export function ThreadDetailsRail(props: {
     };
     const stopObserving = observeResize(rail, measure);
     window.addEventListener("resize", measure);
+    // Closing the sidebar the rail sits in closes the popup too; it lives on the page body,
+    // so it would otherwise stay up on its own.
+    const sidebar = rail.closest<HTMLElement>('[data-slot="sidebar"]');
+    const sidebarWatch = new MutationObserver(() => {
+      if (
+        sidebar === null ||
+        sidebar.dataset.state === "collapsed" ||
+        sidebar.hasAttribute("data-closed") ||
+        sidebar.hasAttribute("data-ending-style") ||
+        sidebar.hidden
+      ) {
+        setOpenId(null);
+        setPinned(false);
+      }
+    });
+    if (sidebar) {
+      sidebarWatch.observe(sidebar, {
+        attributes: true,
+        attributeFilter: ["data-state", "data-closed", "data-ending-style", "hidden"],
+      });
+    }
     return () => {
       stopObserving();
       window.removeEventListener("resize", measure);
+      sidebarWatch.disconnect();
     };
   }, [isOpen]);
 
