@@ -171,6 +171,8 @@ import { environmentPresentations } from "../state/presentation";
 import { primaryServerKeybindingsAtom } from "../state/server";
 import { environmentProjects } from "../state/projects";
 import { threadEnvironment } from "../state/threads";
+import { listGroupedSubagents } from "./sidebar/subagentGroups";
+import { useSubagentGroupJoins } from "./sidebar/useSubagentGroupJoins";
 import { useOlderSettledShelf, useOlderSettledShelfGrowth } from "../state/olderSettledShelf";
 import { useThreadSearch } from "../state/queries";
 import { threadTriagePermitted, useOrchestrationCommand } from "../state/use-orchestration-command";
@@ -225,6 +227,7 @@ import {
   resolveSidebarLift,
   resolveThreadLastVisitedAt,
   sortSidebarRowsByActivity,
+  interleaveSidebarGroupsByActivity,
   threadGroupDestinations,
   planSidebarThreadDrop,
   resolveAdjacentThreadId,
@@ -664,11 +667,6 @@ function useSidebarThreads(input: {
     true,
     Schema.Boolean,
   );
-  const [groupsExpanded, setGroupsExpanded] = useLocalStorage(
-    "classic:sidebar:groups-expanded",
-    true,
-    Schema.Boolean,
-  );
   const [idleOpen, setIdleExpanded] = useLocalStorage(
     "classic:sidebar:idle-expanded",
     true,
@@ -696,7 +694,8 @@ function useSidebarThreads(input: {
   const pinnedFixed =
     pinnedGroups.length === 0 && holdsOnlyRouteThread(pinnedThreads, routeRowThreadKey);
   const needsFixed = holdsOnlyRouteThread(needsThreads, routeRowThreadKey);
-  const idleFixed = holdsOnlyRouteThread(activeThreads, routeRowThreadKey);
+  // Local change: groups list inside Idle, as in T3 Code, so Idle's fold covers them too.
+  const idleFixed = holdsOnlyRouteThread([...activeThreads, ...groupThreads], routeRowThreadKey);
   const workingFixed = holdsOnlyRouteThread(listedWorking, routeRowThreadKey);
   const snoozedFixed = holdsOnlyRouteThread(snoozedThreads, shelfRouteThreadKey);
   const pinnedExpanded = pinnedOpen || pinnedFixed;
@@ -707,6 +706,7 @@ function useSidebarThreads(input: {
   const visiblePinned = pinnedExpanded
     ? pinnedThreads
     : routeThreadOnly([...pinnedGroupThreads, ...pinnedThreads], routeRowThreadKey);
+  const groupsExpanded = idleExpanded;
   const visibleGroupRoute = groupsExpanded
     ? EMPTY_THREADS
     : routeThreadOnly(groupThreads, routeRowThreadKey);
@@ -785,12 +785,18 @@ function useSidebarThreads(input: {
   const orderedThreads = [
     ...(pinnedExpanded ? pinnedGroupThreads : EMPTY_THREADS),
     ...visiblePinned,
-    ...(groupsExpanded ? groupThreads : visibleGroupRoute),
-    // Local change: Working comes right after the groups.
+    // Local change: Working comes right after Pinned.
     ...visibleWorkingThreads,
     ...visibleNeeds,
     ...(projectFolders === null
-      ? visibleActiveThreads
+      ? [
+          ...interleaveSidebarGroupsByActivity(
+            visibleActiveThreads,
+            groupsExpanded ? groups : [],
+            (entry) => entry.members,
+          ).flatMap((entry) => ("thread" in entry ? [entry.thread] : entry.group.members)),
+          ...visibleGroupRoute,
+        ]
       : projectFolders.flatMap((folder) => folder.threads)),
     ...visibleSnoozedThreads,
     ...renderedSettledThreads,
@@ -820,7 +826,9 @@ function useSidebarThreads(input: {
     groups,
     groupThreads,
     groupsExpanded,
-    toggleGroups: () => setGroupsExpanded((value) => !value),
+    toggleGroups: () => {
+      if (!idleFixed) setIdleExpanded((value) => !value);
+    },
     visibleGroupRoute,
     visiblePinned,
     pinnedExpanded,
@@ -1387,7 +1395,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     canClearMissingScope: allProjectSnapshotsReady && allProjectConfigsReady,
   });
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
-  const threads = useQuietThreadShells(isSearchingThreads);
+  const shellThreads = useQuietThreadShells(isSearchingThreads);
+  // Local change: subagents join their parent's group and list as rows in it.
+  useSubagentGroupJoins(shellThreads, setThreadGroup);
+  const threads = listGroupedSubagents(shellThreads);
   const promotingDraftThreadKeys = usePromotingDraftThreadKeys();
   const listedThreads =
     promotingDraftThreadKeys.length === 0
@@ -1659,7 +1670,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   });
 
   // A closed Idle section lists only the open thread, so it takes no drops, as a closed Pinned.
-  const idleCollapsed = projectFolders === null && !idleExpanded && activeThreads.length > 0;
+  const idleCollapsed =
+    projectFolders === null && !idleExpanded && activeThreads.length + groupThreads.length > 0;
   const setThreadGroups = useSetThreadGroups();
   const {
     outlines,
@@ -2688,20 +2700,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     items.push(...pinnedOutlines.flatMap((outline) => groupItems(outline, "pinned")));
     items.push(...rowsOf(visiblePinned, "pinned"));
     items.push({ kind: "marker", marker: "pinned-divider" });
-    if (groups.length > 0) {
-      items.push({ kind: "marker", marker: "groups-header" });
-      items.push(...activeOutlines.flatMap((outline) => groupItems(outline, "active")));
-      // Closed, the section keeps the open thread's row, which stays in its group.
-      for (const thread of visibleGroupRoute) {
-        items.push({
-          kind: "thread",
-          key: threadShellKey(thread),
-          section: "active",
-          group: thread.group!.id,
-        });
-      }
-    }
-    // Local change: Working comes right after the groups, above Needs you and Idle.
+    // Local change: Working comes right after Pinned, above Needs you and Idle.
     if (workingThreads.length > 0) {
       items.push({ kind: "marker", marker: "working-header" });
       items.push(...rowsOf(visibleWorkingThreads, "working"));
@@ -2712,11 +2711,32 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     }
     // The rest list under Idle, the way the other sections do. Project folders are their own
     // headings, so they take no Idle heading.
-    if (projectFolders === null && activeThreads.length > 0) {
+    if (projectFolders === null && activeThreads.length + groups.length > 0) {
       items.push({ kind: "marker", marker: "idle-header" });
     }
     items.push({ kind: "marker", marker: "active-placeholder" });
-    items.push(...rowsOf(visibleActiveThreads, "active"));
+    // Local change: as in T3 Code, each group sits among Idle's threads where its latest activity
+    // places it, not under one Groups heading.
+    for (const entry of interleaveSidebarGroupsByActivity(
+      visibleActiveThreads,
+      activeOutlines,
+      (outline) => outline.members,
+    )) {
+      items.push(
+        ...("thread" in entry
+          ? rowsOf([entry.thread], "active")
+          : groupItems(entry.group, "active")),
+      );
+    }
+    // Closed, Idle keeps the open thread's row, which stays in its group.
+    for (const thread of visibleGroupRoute) {
+      items.push({
+        kind: "thread",
+        key: threadShellKey(thread),
+        section: "active",
+        group: thread.group!.id,
+      });
+    }
     if (draftIds.length > 0) items.push({ kind: "marker", marker: "drafts" });
     if (snoozedThreads.length > 0) {
       items.push({ kind: "marker", marker: "snoozed-header" });
@@ -4553,7 +4573,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                               key="idle-shelf-header"
                               marker="idle-header"
                               label={gt({ context: "sidebar section" })`Idle`}
-                              count={activeThreads.length}
+                              count={activeThreads.length + groupThreads.length}
                               toggle={{ expanded: idleExpanded, onToggle: toggleIdle }}
                             />,
                           );

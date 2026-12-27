@@ -169,30 +169,52 @@ export function resolveSidebarLift(
   return null;
 }
 
+type ActivityThread = Pick<
+  SidebarThreadSummary,
+  "createdAt" | "unsettledAt" | "latestUserMessageAt" | "latestRun"
+>;
+
+/** A thread's latest activity: completion, send, unsettle, or creation. */
+export function sidebarRowActivityAt(thread: ActivityThread): number {
+  return Math.max(
+    Date.parse(thread.createdAt) || 0,
+    Date.parse(thread.unsettledAt ?? "") || 0,
+    Date.parse(thread.latestUserMessageAt ?? "") || 0,
+    Date.parse(thread.latestRun?.requestedAt ?? "") || 0,
+    Date.parse(thread.latestRun?.startedAt ?? "") || 0,
+    Date.parse(thread.latestRun?.completedAt ?? "") || 0,
+  );
+}
+
 /**
  * Threads by latest activity (completion, send, unsettle, or creation), so finished threads land
  * at the top. Idle lists its rows this way, and so does a group below its pinned threads.
  */
-export function sortSidebarRowsByActivity<
-  T extends Pick<
-    SidebarThreadSummary,
-    "createdAt" | "unsettledAt" | "latestUserMessageAt" | "latestRun"
-  >,
->(threads: readonly T[]): T[] {
+export function sortSidebarRowsByActivity<T extends ActivityThread>(threads: readonly T[]): T[] {
   return threads
-    .map((thread) => ({
-      thread,
-      at: Math.max(
-        Date.parse(thread.createdAt) || 0,
-        Date.parse(thread.unsettledAt ?? "") || 0,
-        Date.parse(thread.latestUserMessageAt ?? "") || 0,
-        Date.parse(thread.latestRun?.requestedAt ?? "") || 0,
-        Date.parse(thread.latestRun?.startedAt ?? "") || 0,
-        Date.parse(thread.latestRun?.completedAt ?? "") || 0,
-      ),
-    }))
+    .map((thread) => ({ thread, at: sidebarRowActivityAt(thread) }))
     .toSorted((left, right) => right.at - left.at)
     .map(({ thread }) => thread);
+}
+
+/**
+ * Local change: Idle's threads and its groups in one list, by latest activity, the way T3 Code
+ * places a group where its threads are instead of under one Groups heading. A group ranks by its
+ * most recent member.
+ */
+export function interleaveSidebarGroupsByActivity<T extends ActivityThread, G>(
+  threads: readonly T[],
+  groups: readonly G[],
+  membersOf: (group: G) => readonly T[],
+): Array<{ readonly thread: T } | { readonly group: G }> {
+  const entries = [
+    ...threads.map((thread) => ({ entry: { thread }, at: sidebarRowActivityAt(thread) })),
+    ...groups.map((group) => ({
+      entry: { group },
+      at: Math.max(0, ...membersOf(group).map(sidebarRowActivityAt)),
+    })),
+  ];
+  return entries.toSorted((left, right) => right.at - left.at).map(({ entry }) => entry);
 }
 
 /** A thread group as the sidebar lists it, under Pinned or under Groups. */
