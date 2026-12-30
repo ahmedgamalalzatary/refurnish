@@ -244,7 +244,7 @@ export function ThreadDetailsRail(props: {
     const rail = railRef.current;
     if (!rail) return;
     const rect = rail.getBoundingClientRect();
-    setAnchor({ left: rect.left, bottom: window.innerHeight - rect.top + 6, width: rect.width });
+    setAnchor({ left: rect.left, bottom: window.innerHeight - rect.top, width: rect.width });
   };
   const show = (id: ThreadDetailsItemId) => {
     if (menuAt !== null || dragging) return;
@@ -282,7 +282,7 @@ export function ThreadDetailsRail(props: {
     if (!isOpen || !rail) return;
     const measure = () => {
       const rect = rail.getBoundingClientRect();
-      setAnchor({ left: rect.left, bottom: window.innerHeight - rect.top + 6, width: rect.width });
+      setAnchor({ left: rect.left, bottom: window.innerHeight - rect.top, width: rect.width });
     };
     const stopObserving = observeResize(rail, measure);
     window.addEventListener("resize", measure);
