@@ -46,10 +46,13 @@ export function CommandOutputPanel(props: {
   const text = data?.output.text ?? "";
   const { resolvedTheme } = useTheme();
 
+  // Local change: only a running command follows its newest output; a finished one opens at its
+  // first line.
+  const running = data?.running === true;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- pins the output scroller's scrollTop to the bottom after each commit while the user follows
   useLayoutEffect(() => {
     const element = scrollRef.current;
-    if (element && followRef.current) element.scrollTop = element.scrollHeight;
+    if (element && running && followRef.current) element.scrollTop = element.scrollHeight;
   });
 
   if (text.length === 0) {
