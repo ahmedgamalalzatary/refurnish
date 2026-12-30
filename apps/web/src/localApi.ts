@@ -66,9 +66,7 @@ export function createLocalApi(): AppLocalApi {
         source?: ContextMenuSource,
       ): Promise<T | null> => {
         const m = await getMessages();
-        if (window.desktopBridge && window.desktopBridge.getClientPlatform() !== "darwin") {
-          return window.desktopBridge.showContextMenu(items, position, source) as Promise<T | null>;
-        }
+        // The desktop app draws no native menus any more, on any platform.
         return showContextMenuFallback(items, position, source, m);
       },
       close: async () => {
